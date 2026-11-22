@@ -1,6 +1,31 @@
 import { connectToDB } from "@/lib/db";
 import Booking from "@/models/Booking";
 import User from "@/models/User";
+import type { Metadata } from "next";
+
+export async function generateMetadata(): Promise<Metadata> {
+  await connectToDB();
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date();
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const todaysBookingsCount = await Booking.countDocuments({
+    createdAt: { $gte: startOfDay, $lte: endOfDay },
+  }).catch(() => 0);
+
+  return {
+    title: `Admin Overview (${todaysBookingsCount} Today) | The Apex Club Admin`,
+    description:
+      "Monitor The Apex Club platform metrics, active drivers, fleet status, and today's track session bookings.",
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 export default async function AdminOverviewPage() {
   await connectToDB();

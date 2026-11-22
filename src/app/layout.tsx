@@ -13,8 +13,27 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "The Apex Club",
-  description: "Manage your rides and access services with The Apex Club.",
+  title: {
+    default: "The Apex Club",
+    template: "%s | The Apex Club",
+  },
+  description:
+    "Track session booking platform and high-performance fleet management for The Apex Club.",
+  applicationName: "The Apex Club",
+  keywords: [
+    "The Apex Club",
+    "track sessions",
+    "driving club",
+    "fleet management",
+    "motorsport booking",
+  ],
+  openGraph: {
+    title: "The Apex Club",
+    description:
+      "Track session booking platform and high-performance fleet management for The Apex Club.",
+    type: "website",
+    siteName: "The Apex Club",
+  },
 };
 
 export default function RootLayout({
