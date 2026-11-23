@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { connectToDB } from "@/lib/db";
+import Booking from "@/models/Booking";
 import Car from "@/models/Car";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
@@ -174,6 +175,20 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
     }
 
     await connectToDB();
+
+    const activeBookings = await Booking.countDocuments({
+      car: carId,
+      status: { $in: ["Pending", "Confirmed"] },
+    });
+
+    if (activeBookings > 0) {
+      return NextResponse.json(
+        {
+          error: `Cannot delete: this car has ${activeBookings} active booking(s). Cancel them first or mark the car as unavailable.`,
+        },
+        { status: 409 },
+      );
+    }
 
     const deletedCar = await Car.findByIdAndDelete(carId).lean();
 

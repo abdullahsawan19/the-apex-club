@@ -13,6 +13,15 @@ type RouteContext = {
   params: Promise<{ bookingId: string }>;
 };
 
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: number }).code === 11000
+  );
+}
+
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
     const session = await auth();
@@ -79,6 +88,15 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       { status: 200 },
     );
   } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return NextResponse.json(
+        {
+          error: "This time slot is already taken by another active booking.",
+        },
+        { status: 409 },
+      );
+    }
+
     console.error("PATCH /api/bookings/[bookingId] error:", error);
     return NextResponse.json(
       { error: "Failed to update booking status." },

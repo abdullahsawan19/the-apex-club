@@ -58,30 +58,17 @@ async function requireAdmin() {
 export async function GET() {
   try {
     await connectToDB();
-    void Car;
 
     const blocks = await BlockedDate.find({})
-      .populate("car", "name brand")
       .sort({ date: 1, createdAt: -1 })
       .lean();
 
-    const formatted = blocks.map((item) => {
-      const populatedCar =
-        item.car && typeof item.car === "object"
-          ? (item.car as { _id?: unknown; name?: string; brand?: string })
-          : null;
-
-      return {
-        id: String(item._id),
-        date: item.date,
-        reason: item.reason,
-        carId: populatedCar?._id ? String(populatedCar._id) : null,
-        carName: populatedCar
-          ? `${populatedCar.brand ?? ""} ${populatedCar.name ?? ""}`.trim()
-          : null,
-        slots: Array.isArray(item.slots) ? item.slots : [],
-      };
-    });
+    const formatted = blocks.map((item) => ({
+      id: String(item._id),
+      date: item.date,
+      carId: item.car ? String(item.car) : null,
+      slots: Array.isArray(item.slots) ? item.slots : [],
+    }));
 
     return NextResponse.json({ blockedDates: formatted }, { status: 200 });
   } catch (error) {
