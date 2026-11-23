@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import BookingsTableSection from "@/components/Admin/Bookings/BookingsTableSection";
 import { BookingsTableSkeleton } from "@/components/ui/Skeletons";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
-  title: "Bookings Management | The Apex Club Admin",
+  title: "Bookings Management | Admin",
   description:
     "Filter track session bookings by date or status, search drivers and vehicles, and inspect schedules.",
   robots: {

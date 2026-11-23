@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
-  title: "Manage Cars | The Apex Club Admin",
+  title: "Manage Cars | Admin",
   description:
     "Add new track vehicles, update availability, and manage The Apex Club fleet.",
   robots: {

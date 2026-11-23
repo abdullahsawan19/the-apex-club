@@ -9,7 +9,7 @@ import Car from "@/models/Car";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Blocked Dates & Maintenance | The Apex Club Admin",
+  title: "Blocked Dates & Maintenance | Admin",
   description:
     "Block track days or specific session hours for maintenance or private events so drivers cannot book them.",
   robots: {
