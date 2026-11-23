@@ -1,23 +1,23 @@
 import { connectToDB } from "@/lib/db";
+import { getTrackNow } from "@/lib/time";
 import Booking from "@/models/Booking";
 import User from "@/models/User";
 import type { Metadata } from "next";
 
+async function countTodaysSessions() {
+  const { dateStr } = getTrackNow();
+  return Booking.countDocuments({
+    sessionDate: dateStr,
+    status: { $ne: "Cancelled" },
+  }).catch(() => 0);
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   await connectToDB();
-
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date();
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const todaysBookingsCount = await Booking.countDocuments({
-    createdAt: { $gte: startOfDay, $lte: endOfDay },
-  }).catch(() => 0);
+  const todaysBookingsCount = await countTodaysSessions();
 
   return {
-    title: `Admin Overview (${todaysBookingsCount} Today) | The Apex Club Admin`,
+    title: `Admin Overview (${todaysBookingsCount} Today)`,
     description:
       "Monitor The Apex Club platform metrics, active drivers, fleet status, and today's track session bookings.",
     robots: {
@@ -30,21 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminOverviewPage() {
   await connectToDB();
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date();
-  endOfDay.setHours(23, 59, 59, 999);
-
   const [totalUsers, totalDrivers, todaysBookingsCount] = await Promise.all([
     User.countDocuments().catch(() => 0),
     User.countDocuments({ role: "Driver" }).catch(() => 0),
-    Booking.countDocuments({
-      createdAt: {
-        $gte: startOfDay,
-        $lte: endOfDay,
-      },
-    }).catch(() => 0),
+    countTodaysSessions(),
   ]);
 
   return (
@@ -54,11 +43,11 @@ export default async function AdminOverviewPage() {
           Admin Overview
         </h1>
         <p className="text-muted-foreground mt-1">
-          Monitor platform metrics, users, and today&apos;s bookings.
+          Monitor platform metrics, users, and today&apos;s sessions.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <div className="p-6 bg-card border border-border rounded-xl shadow-sm">
           <h3 className="text-sm font-medium text-muted-foreground">
             Total Users
@@ -68,7 +57,7 @@ export default async function AdminOverviewPage() {
 
         <div className="p-6 bg-card border border-border rounded-xl shadow-sm">
           <h3 className="text-sm font-medium text-muted-foreground">
-            Today&apos;s Bookings
+            Today&apos;s Sessions
           </h3>
           <p className="text-3xl font-bold mt-2 text-amber-500">
             {todaysBookingsCount}
@@ -76,9 +65,7 @@ export default async function AdminOverviewPage() {
         </div>
 
         <div className="p-6 bg-card border border-border rounded-xl shadow-sm">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            Active Drivers
-          </h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Drivers</h3>
           <p className="text-3xl font-bold mt-2 text-blue-500">
             {totalDrivers}
           </p>

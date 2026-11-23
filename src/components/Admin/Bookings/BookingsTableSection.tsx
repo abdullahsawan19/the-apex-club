@@ -1,4 +1,5 @@
 import { connectToDB } from "@/lib/db";
+import { getTrackNow } from "@/lib/time";
 import Booking, { type BookingStatus } from "@/models/Booking";
 import Car from "@/models/Car";
 import BookingsExplorer, { type SerializedBooking } from "./BookingsExplorer";
@@ -10,13 +11,9 @@ interface PopulatedCarRef {
   category?: string;
 }
 
-function parseSlotEndTime(
-  sessionSlot: string,
-): { hours: number; minutes: number } | null {
-  const parts = sessionSlot.split("-");
-  const endPart = (parts[1] ?? parts[0] ?? "").trim();
+function parseSlotEndMinutes(sessionSlot: string): number | null {
+  const endPart = (sessionSlot.split("-")[1] ?? "").trim();
   const match = endPart.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-
   if (!match) return null;
 
   let hours = Number(match[1]);
@@ -26,27 +23,19 @@ function parseSlotEndTime(
   if (period === "PM" && hours !== 12) hours += 12;
   if (period === "AM" && hours === 12) hours = 0;
 
-  return { hours, minutes };
+  return hours * 60 + minutes;
 }
 
-function isSessionExpired(
-  sessionDate: string,
-  sessionSlot: string,
-  now = new Date(),
-): boolean {
-  const dateMatch = sessionDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!dateMatch) return false;
+function isSessionExpired(sessionDate: string, sessionSlot: string): boolean {
+  const { dateStr, minutes } = getTrackNow();
 
-  const year = Number(dateMatch[1]);
-  const month = Number(dateMatch[2]) - 1;
-  const day = Number(dateMatch[3]);
+  if (sessionDate < dateStr) return true;
+  if (sessionDate > dateStr) return false;
 
-  const endTime = parseSlotEndTime(sessionSlot);
-  const sessionEnd = endTime
-    ? new Date(year, month, day, endTime.hours, endTime.minutes, 0, 0)
-    : new Date(year, month, day, 23, 59, 59, 999);
+  const endMinutes = parseSlotEndMinutes(sessionSlot);
+  if (endMinutes === null) return false;
 
-  return now.getTime() > sessionEnd.getTime();
+  return minutes >= endMinutes;
 }
 
 export default async function BookingsTableSection() {
@@ -58,7 +47,6 @@ export default async function BookingsTableSection() {
     .sort({ sessionDate: -1, createdAt: -1 })
     .lean();
 
-  const now = new Date();
   const expiredIdsToComplete: string[] = [];
 
   const serialized: SerializedBooking[] = rawBookings.map((doc) => {
@@ -81,10 +69,11 @@ export default async function BookingsTableSection() {
     const bookingId = String(doc._id);
     const currentStatus = doc.status as BookingStatus;
 
+    // Only paid/confirmed sessions auto-complete. Pending ones are handled
+    // by the payment flow (expiry), not marked as completed.
     const shouldMarkCompleted =
-      currentStatus !== "Cancelled" &&
-      currentStatus !== "Completed" &&
-      isSessionExpired(doc.sessionDate, doc.sessionSlot, now);
+      currentStatus === "Confirmed" &&
+      isSessionExpired(doc.sessionDate, doc.sessionSlot);
 
     if (shouldMarkCompleted) {
       expiredIdsToComplete.push(bookingId);
