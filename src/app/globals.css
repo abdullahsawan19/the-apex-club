@@ -128,3 +128,36 @@
     @apply font-sans;
   }
 }
+
+/* ---------- Home intro animation ---------- */
+@keyframes apex-drive-ltr {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes apex-drive-rtl {
+  from {
+    transform: translateX(100vw);
+  }
+  to {
+    transform: translateX(-110%);
+  }
+}
+@keyframes apex-fade {
+  0%,
+  15% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  45%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
