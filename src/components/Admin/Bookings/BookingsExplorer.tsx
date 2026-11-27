@@ -1,9 +1,11 @@
 "use client";
 
-import type { BookingStatus } from "@/models/Booking";
+import AppSelect from "@/components/ui/select";
+import type { BookingStatus, PaymentStatus } from "@/models/Booking";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import BookingsFiltersBar, {
   type BookingSortOption,
 } from "./BookingsFiltersBar";
@@ -20,6 +22,7 @@ export interface SerializedBooking {
   sessionSlot: string;
   totalPrice: number;
   status: BookingStatus;
+  paymentStatus: PaymentStatus;
 }
 
 interface BookingsExplorerProps {
@@ -27,32 +30,49 @@ interface BookingsExplorerProps {
   pageSize?: number;
 }
 
-const STATUS_OPTIONS: BookingStatus[] = [
-  "Pending",
-  "Confirmed",
-  "Completed",
-  "Cancelled",
-];
+interface LocalChanges {
+  source: SerializedBooking[];
+  patches: Record<string, Partial<SerializedBooking>>;
+}
+
+const EMPTY_PATCHES: Record<string, Partial<SerializedBooking>> = {};
 
 const STATUS_STYLES: Record<BookingStatus, string> = {
   Confirmed:
-    "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 focus:ring-emerald-500/40",
+    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 focus-visible:ring-emerald-500/40",
   Pending:
-    "bg-amber-500/15 text-amber-400 border-amber-500/30 focus:ring-amber-500/40",
+    "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 focus-visible:ring-amber-500/40",
   Completed:
-    "bg-sky-500/15 text-sky-400 border-sky-500/30 focus:ring-sky-500/40",
+    "bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30 focus-visible:ring-sky-500/40",
   Cancelled:
-    "bg-rose-500/15 text-rose-400 border-rose-500/30 focus:ring-rose-500/40",
+    "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 focus-visible:ring-rose-500/40",
 };
+
+const PAYMENT_STYLES: Record<PaymentStatus, string> = {
+  Paid: "text-emerald-700 dark:text-emerald-400",
+  Unpaid: "text-amber-700 dark:text-amber-400",
+  Refunded: "text-sky-700 dark:text-sky-400",
+};
+
+function getStatusOptions(current: BookingStatus) {
+  const list: BookingStatus[] =
+    current === "Pending"
+      ? ["Pending", "Confirmed", "Completed", "Cancelled"]
+      : ["Confirmed", "Completed", "Cancelled"];
+
+  return list.map((value) => ({ value, label: value }));
+}
 
 export default function BookingsExplorer({
   bookings,
   pageSize = 6,
 }: BookingsExplorerProps) {
   const router = useRouter();
-  const [items, setItems] = useState<SerializedBooking[]>(bookings);
+  const [localChanges, setLocalChanges] = useState<LocalChanges>({
+    source: bookings,
+    patches: EMPTY_PATCHES,
+  });
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
@@ -62,45 +82,108 @@ export default function BookingsExplorer({
   const [sortBy, setSortBy] = useState<BookingSortOption>("newest");
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setItems(bookings);
-  }, [bookings]);
+  const patches =
+    localChanges.source === bookings ? localChanges.patches : EMPTY_PATCHES;
+
+  const items = useMemo(
+    () =>
+      bookings.map((booking) =>
+        patches[booking.id] ? { ...booking, ...patches[booking.id] } : booking,
+      ),
+    [bookings, patches],
+  );
+
+  const changeSearch = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  };
+
+  const changeDate = (value: string) => {
+    setSelectedDate(value);
+    setCurrentPage(1);
+  };
+
+  const changeStatusFilter = (value: "All" | BookingStatus) => {
+    setStatusFilter(value);
+    setCurrentPage(1);
+  };
+
+  const changeSort = (value: BookingSortOption) => {
+    setSortBy(value);
+    setCurrentPage(1);
+  };
 
   const handleStatusChange = async (
-    bookingId: string,
+    booking: SerializedBooking,
     newStatus: BookingStatus,
   ) => {
-    const previousItems = items;
-    setActionError(null);
-    setUpdatingId(bookingId);
+    if (newStatus === booking.status) return;
 
-    // تحديث فوري متفائل في الواجهة مع إمكانية التراجع لو حصل خطأ
-    setItems((prev) =>
-      prev.map((row) =>
-        row.id === bookingId ? { ...row, status: newStatus } : row,
-      ),
-    );
+    if (newStatus === "Cancelled" && booking.paymentStatus === "Paid") {
+      const confirmed = window.confirm(
+        "This booking is paid. Cancelling it will refund the driver through Stripe. Continue?",
+      );
+
+      if (!confirmed) return;
+    }
+
+    const needsManualPayment =
+      (newStatus === "Confirmed" || newStatus === "Completed") &&
+      booking.paymentStatus === "Unpaid";
+
+    if (needsManualPayment) {
+      const confirmed = window.confirm(
+        "This booking has not been paid online. Mark it as paid manually (for example, cash at the track) and continue?",
+      );
+
+      if (!confirmed) return;
+    }
+
+    setUpdatingId(booking.id);
 
     try {
-      const res = await fetch(`/api/bookings/${bookingId}`, {
+      const res = await fetch(`/api/bookings/${booking.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({
+          status: newStatus,
+          markPaid: needsManualPayment,
+        }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setItems(previousItems);
-        setActionError(data?.error || "Failed to update booking status.");
+        toast.error(data?.error || "Failed to update booking status.");
         return;
+      }
+
+      setLocalChanges({
+        source: bookings,
+        patches: {
+          ...patches,
+          [booking.id]: {
+            status: data.booking.status as BookingStatus,
+            paymentStatus: data.booking.paymentStatus as PaymentStatus,
+          },
+        },
+      });
+
+      if (data.note) {
+        toast.warning(data.note as string);
+      } else if (data.refunded) {
+        toast.success("Booking cancelled and the payment was refunded.");
+      } else if (data.markedPaid) {
+        toast.success(
+          `Marked as paid manually. Status changed to ${newStatus}.`,
+        );
+      } else {
+        toast.success(`Status changed to ${newStatus}.`);
       }
 
       router.refresh();
     } catch {
-      setItems(previousItems);
-      setActionError("Network error while updating booking status.");
+      toast.error("Network error while updating booking status.");
     } finally {
       setUpdatingId(null);
     }
@@ -122,6 +205,7 @@ export default function BookingsExplorer({
         item.sessionDate,
         item.sessionSlot,
         item.status,
+        item.paymentStatus,
         String(item.totalPrice),
       ]
         .join(" ")
@@ -136,11 +220,6 @@ export default function BookingsExplorer({
       return sortBy === "newest" ? -diff : diff;
     });
   }, [items, searchQuery, selectedDate, statusFilter, sortBy]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCurrentPage(1);
-  }, [searchQuery, selectedDate, statusFilter, sortBy]);
 
   const totalPages = Math.max(
     1,
@@ -177,25 +256,20 @@ export default function BookingsExplorer({
         </p>
       </div>
 
-      {actionError && (
-        <div className="p-3 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-xs font-medium">
-          {actionError}
-        </div>
-      )}
       <BookingsStatsRow
         bookings={items}
         activeStatus={statusFilter}
-        onSelectStatus={setStatusFilter}
+        onSelectStatus={changeStatusFilter}
       />
       <BookingsFiltersBar
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={changeSearch}
         selectedDate={selectedDate}
-        onDateChange={setSelectedDate}
+        onDateChange={changeDate}
         statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
+        onStatusChange={changeStatusFilter}
         sortBy={sortBy}
-        onSortChange={setSortBy}
+        onSortChange={changeSort}
         hasActiveFilters={hasActiveFilters}
         onReset={resetAll}
       />
@@ -266,37 +340,30 @@ export default function BookingsExplorer({
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="inline-flex items-center gap-1.5">
-                          <select
-                            aria-label={`Change status for ${b.customerName}`}
+                          <AppSelect
                             value={b.status}
-                            disabled={isUpdating}
-                            onChange={(e) =>
-                              handleStatusChange(
-                                b.id,
-                                e.target.value as BookingStatus,
-                              )
+                            onValueChange={(value) =>
+                              handleStatusChange(b, value as BookingStatus)
                             }
-                            className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer focus:outline-none focus:ring-2 disabled:opacity-60 ${
-                              STATUS_STYLES[b.status]
-                            }`}
-                          >
-                            {STATUS_OPTIONS.map((opt) => (
-                              <option
-                                key={opt}
-                                value={opt}
-                                className="bg-card text-foreground"
-                              >
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
+                            disabled={isUpdating}
+                            ariaLabel={`Change status for ${b.customerName}`}
+                            options={getStatusOptions(b.status)}
+                            triggerClassName={`flex min-w-[7.5rem] items-center justify-between gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${STATUS_STYLES[b.status]}`}
+                          />
                           {isUpdating && (
                             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                           )}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-foreground">
-                        ${b.totalPrice}
+                      <td className="py-3.5 px-4 text-right">
+                        <p className="font-semibold text-foreground">
+                          ${b.totalPrice}
+                        </p>
+                        <p
+                          className={`text-xs font-medium ${PAYMENT_STYLES[b.paymentStatus]}`}
+                        >
+                          {b.paymentStatus}
+                        </p>
                       </td>
                     </tr>
                   );

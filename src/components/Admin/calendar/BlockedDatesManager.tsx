@@ -3,6 +3,7 @@
 import { Calendar, CarFront, Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import BlockedDateForm, {
   type FleetCarOption,
   type SerializedBlockedDate,
@@ -21,7 +22,6 @@ export default function BlockedDatesManager({
   const [items, setItems] =
     useState<SerializedBlockedDate[]>(initialBlockedDates);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const handleCreated = (newItem: SerializedBlockedDate) => {
     setItems((prev) =>
@@ -31,28 +31,26 @@ export default function BlockedDatesManager({
   };
 
   const handleDelete = async (id: string) => {
-    setError(null);
     setDeletingId(id);
 
     try {
       const res = await fetch(
         `/api/blocked-dates?id=${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-        },
+        { method: "DELETE" },
       );
 
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data?.error || "Failed to remove blocked schedule.");
+        toast.error(data?.error || "Failed to remove blocked schedule.");
         return;
       }
 
       setItems((prev) => prev.filter((item) => item.id !== id));
+      toast.success("Blocked schedule removed.");
       router.refresh();
     } catch {
-      setError("Network error while removing blocked schedule.");
+      toast.error("Network error while removing blocked schedule.");
     } finally {
       setDeletingId(null);
     }
@@ -67,12 +65,6 @@ export default function BlockedDatesManager({
           events so drivers cannot book them.
         </p>
       </div>
-
-      {error && (
-        <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs font-medium">
-          {error}
-        </div>
-      )}
 
       <BlockedDateForm cars={cars} onCreated={handleCreated} />
 
@@ -125,6 +117,7 @@ export default function BlockedDatesManager({
                     onClick={() => handleDelete(item.id)}
                     disabled={isDeleting}
                     title="Remove block"
+                    aria-label="Remove block"
                     className="p-2 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
                   >
                     {isDeleting ? (

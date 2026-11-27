@@ -6,15 +6,21 @@ import mongoose, {
 } from "mongoose";
 
 export type BookingStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
+export type PaymentStatus = "Unpaid" | "Paid" | "Refunded";
 
 export interface IBooking extends Document {
   car: Types.ObjectId;
+  user?: Types.ObjectId;
   customerName: string;
   customerEmail: string;
   sessionDate: string;
   sessionSlot: string;
   totalPrice: number;
   status: BookingStatus;
+  paymentStatus: PaymentStatus;
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
+  expiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +31,11 @@ const BookingSchema = new Schema<IBooking>(
       type: Schema.Types.ObjectId,
       ref: "Car",
       required: true,
+      index: true,
+    },
+    user: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
       index: true,
     },
     customerName: {
@@ -57,6 +68,26 @@ const BookingSchema = new Schema<IBooking>(
       type: String,
       enum: ["Pending", "Confirmed", "Completed", "Cancelled"],
       default: "Pending",
+      index: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["Unpaid", "Paid", "Refunded"],
+      default: "Unpaid",
+      index: true,
+    },
+    stripeSessionId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    stripePaymentIntentId: {
+      type: String,
+      index: true,
+      sparse: true,
+    },
+    expiresAt: {
+      type: Date,
       index: true,
     },
   },

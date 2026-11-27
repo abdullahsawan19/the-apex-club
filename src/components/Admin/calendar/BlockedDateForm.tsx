@@ -1,8 +1,10 @@
 "use client";
 
+import AppSelect from "@/components/ui/select";
 import { DEFAULT_SESSION_SLOTS } from "@/lib/schedule";
 import { CalendarOff, Clock, Loader2, Plus } from "lucide-react";
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
 export interface FleetCarOption {
   id: string;
@@ -23,6 +25,9 @@ interface BlockedDateFormProps {
   onCreated: (item: SerializedBlockedDate) => void;
 }
 
+const inputClass =
+  "w-full px-3 py-2 rounded-lg bg-card border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary";
+
 export default function BlockedDateForm({
   cars,
   onCreated,
@@ -33,7 +38,6 @@ export default function BlockedDateForm({
   const [blockMode, setBlockMode] = useState<"full-day" | "slots">("full-day");
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const toggleSlot = (slot: string) => {
     setSelectedSlots((prev) =>
@@ -41,22 +45,21 @@ export default function BlockedDateForm({
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
 
     if (!date) {
-      setError("Please select a date to block.");
+      toast.error("Please select a date to block.");
       return;
     }
 
     if (reason.trim().length < 2) {
-      setError("Please enter a reason (at least 2 characters).");
+      toast.error("Please enter a reason (at least 2 characters).");
       return;
     }
 
     if (blockMode === "slots" && selectedSlots.length === 0) {
-      setError("Select at least one session slot or switch to Full Day.");
+      toast.error("Select at least one session slot or switch to Full Day.");
       return;
     }
 
@@ -77,7 +80,7 @@ export default function BlockedDateForm({
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data?.error || "Failed to save blocked schedule.");
+        toast.error(data?.error || "Failed to save blocked schedule.");
         return;
       }
 
@@ -85,13 +88,15 @@ export default function BlockedDateForm({
         onCreated(data.blockedDate as SerializedBlockedDate);
       }
 
+      toast.success("Blocked schedule added.");
+
       setDate("");
       setReason("");
       setCarId("");
       setBlockMode("full-day");
       setSelectedSlots([]);
     } catch {
-      setError("Network error while saving blocked schedule.");
+      toast.error("Network error while saving blocked schedule.");
     } finally {
       setIsSubmitting(false);
     }
@@ -107,54 +112,56 @@ export default function BlockedDateForm({
         <h3 className="text-sm font-bold">Block Date or Session Slots</h3>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-xs font-medium">
-          {error}
-        </div>
-      )}
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">
+          <label
+            htmlFor="block-date"
+            className="text-xs font-semibold text-muted-foreground"
+          >
             Date
           </label>
           <input
+            id="block-date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-card border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">
+          <label
+            htmlFor="block-reason"
+            className="text-xs font-semibold text-muted-foreground"
+          >
             Reason (Maintenance / Event)
           </label>
           <input
+            id="block-reason"
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="e.g. Track Asphalt Maintenance"
-            className="w-full px-3 py-2 rounded-lg bg-card border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">
+          <label
+            htmlFor="block-scope"
+            className="text-xs font-semibold text-muted-foreground"
+          >
             Scope
           </label>
-          <select
-            value={carId}
-            onChange={(e) => setCarId(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-card border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            <option value="">Entire Track (All Vehicles)</option>
-            {cars.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <AppSelect
+            id="block-scope"
+            value={carId || "all"}
+            onValueChange={(value) => setCarId(value === "all" ? "" : value)}
+            options={[
+              { value: "all", label: "Entire Track (All Vehicles)" },
+              ...cars.map((c) => ({ value: c.id, label: c.label })),
+            ]}
+          />
         </div>
       </div>
 
@@ -188,11 +195,13 @@ export default function BlockedDateForm({
           <div className="flex flex-wrap gap-2 pt-1">
             {DEFAULT_SESSION_SLOTS.map((slot) => {
               const active = selectedSlots.includes(slot);
+
               return (
                 <button
                   key={slot}
                   type="button"
                   onClick={() => toggleSlot(slot)}
+                  aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     active
                       ? "bg-primary/15 border-primary text-primary"

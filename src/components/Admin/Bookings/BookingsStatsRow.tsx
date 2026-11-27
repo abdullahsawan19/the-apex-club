@@ -44,21 +44,24 @@ export default function BookingsStatsRow({
       label: "Confirmed",
       value: confirmedCount,
       icon: CalendarCheck2,
-      accentClass: "text-emerald-400 bg-emerald-500/10 border-emerald-500/25",
+      accentClass:
+        "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25",
     },
     {
       key: "Pending",
       label: "Pending",
       value: pendingCount,
       icon: Clock,
-      accentClass: "text-amber-400 bg-amber-500/10 border-amber-500/25",
+      accentClass:
+        "text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/25",
     },
     {
       key: "Completed",
       label: "Completed",
       value: completedCount,
       icon: CheckCircle2,
-      accentClass: "text-sky-400 bg-sky-500/10 border-sky-500/25",
+      accentClass:
+        "text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/25",
     },
   ];
 

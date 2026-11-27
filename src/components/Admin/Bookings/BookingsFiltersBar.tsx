@@ -1,10 +1,14 @@
 "use client";
 
+import AppSelect from "@/components/ui/select";
 import type { BookingStatus } from "@/models/Booking";
-import { ArrowUpDown, Calendar, Search, X } from "lucide-react";
+import { Calendar, Search, X } from "lucide-react";
 
 export type BookingSortOption =
-  "newest" | "oldest" | "price-high" | "price-low";
+  | "newest"
+  | "oldest"
+  | "price-high"
+  | "price-low";
 
 interface BookingsFiltersBarProps {
   searchQuery: string;
@@ -26,7 +30,12 @@ const STATUS_TABS: ("All" | BookingStatus)[] = [
   "Completed",
   "Cancelled",
 ];
-
+const SORT_OPTIONS = [
+  { value: "newest", label: "Date: Newest First" },
+  { value: "oldest", label: "Date: Oldest First" },
+  { value: "price-high", label: "Price: High to Low" },
+  { value: "price-low", label: "Price: Low to High" },
+];
 export default function BookingsFiltersBar({
   searchQuery,
   onSearchChange,
@@ -99,19 +108,13 @@ export default function BookingsFiltersBar({
           )}
         </div>
 
-        <div className="relative md:col-span-3">
-          <ArrowUpDown className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <select
+        <div className="md:col-span-3">
+          <AppSelect
             value={sortBy}
-            onChange={(e) => onSortChange(e.target.value as BookingSortOption)}
-            aria-label="Sort bookings"
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary transition-all"
-          >
-            <option value="newest">Date: Newest First</option>
-            <option value="oldest">Date: Oldest First</option>
-            <option value="price-high">Price: High to Low</option>
-            <option value="price-low">Price: Low to High</option>
-          </select>
+            onValueChange={(value) => onSortChange(value as BookingSortOption)}
+            ariaLabel="Sort bookings"
+            options={SORT_OPTIONS}
+          />
         </div>
       </div>
 
