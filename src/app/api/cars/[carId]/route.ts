@@ -108,7 +108,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     const updatedCar = await Car.findByIdAndUpdate(
       carId,
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).lean();
 
     if (!updatedCar) {

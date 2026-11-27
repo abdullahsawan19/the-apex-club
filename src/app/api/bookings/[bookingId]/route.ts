@@ -240,7 +240,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         },
         ...(activating ? { $unset: { expiresAt: "" } } : {}),
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).lean();
 
     if (!updated) {

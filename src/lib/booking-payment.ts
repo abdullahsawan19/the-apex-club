@@ -76,7 +76,7 @@ export async function confirmPaidSession(
       },
       $unset: { expiresAt: "" },
     },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
 
   if (confirmed) {
