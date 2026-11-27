@@ -14,8 +14,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
-      // Google verifies emails, so linking to an existing credentials account is safe.
-      allowDangerousEmailAccountLinking: true,
     }),
     Credentials({
       async authorize(credentials) {

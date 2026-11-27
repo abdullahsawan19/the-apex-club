@@ -1,21 +1,37 @@
 import RegisterForm from "@/app/register/RegisterForm";
+import { getSafeCallbackUrl } from "@/lib/callback-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import GoogleButton from "../login/GoogleButton";
 
 export const metadata: Metadata = {
-  title: "Register | The Apex Club",
+  title: "Register",
   description:
-    "Create a new account and join The Apex Club as a driver or administrator.",
+    "Create a new account and join The Apex Club to book your track sessions.",
 };
 
-export default function RegisterPage() {
-  return (
-    <div className="flex h-screen items-center justify-center bg-background text-foreground">
-      <div className="w-full max-w-md p-8 space-y-6 bg-card rounded-xl shadow-lg border border-border">
-        <h1 className="text-3xl font-bold text-center">Join The Apex Club</h1>
+interface RegisterPageProps {
+  searchParams: Promise<{ callbackUrl?: string }>;
+}
 
-        <RegisterForm />
+export default async function RegisterPage({
+  searchParams,
+}: RegisterPageProps) {
+  const { callbackUrl } = await searchParams;
+
+  const safeCallbackUrl = getSafeCallbackUrl(callbackUrl);
+  const hasCallback = safeCallbackUrl !== "/";
+
+  const loginHref = hasCallback
+    ? `/login?callbackUrl=${encodeURIComponent(safeCallbackUrl)}`
+    : "/login";
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
+      <div className="w-full max-w-md space-y-6 rounded-xl border border-border bg-card p-8 shadow-lg">
+        <h1 className="text-center text-3xl font-bold">Join The Apex Club</h1>
+
+        <RegisterForm callbackUrl={hasCallback ? safeCallbackUrl : null} />
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
@@ -28,12 +44,13 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <GoogleButton />
+        <GoogleButton callbackUrl={safeCallbackUrl} />
+
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link
-            href="/login"
-            className="text-primary font-medium hover:underline"
+            href={loginHref}
+            className="font-medium text-primary hover:underline"
           >
             Sign in
           </Link>

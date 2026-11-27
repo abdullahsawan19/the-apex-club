@@ -7,6 +7,7 @@ import { Check, Eye, EyeOff, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 type RegisterFormData = {
   name: string;
@@ -14,9 +15,12 @@ type RegisterFormData = {
   password: string;
 };
 
-export default function RegisterForm() {
+interface RegisterFormProps {
+  callbackUrl: string | null;
+}
+
+export default function RegisterForm({ callbackUrl }: RegisterFormProps) {
   const router = useRouter();
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -40,28 +44,36 @@ export default function RegisterForm() {
 
   const onSubmit = async (data: RegisterFormData) => {
     setLoading(true);
-    setError("");
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
 
-    const result = await res.json();
+      const result = await res.json();
 
-    if (res.ok) {
-      router.push("/login");
-    } else {
-      setError(result.error || "Something went wrong");
+      if (!res.ok) {
+        toast.error(result.error || "Something went wrong.");
+        setLoading(false);
+        return;
+      }
+
+      toast.success("Account created. Please sign in.");
+      router.push(
+        callbackUrl
+          ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`
+          : "/login",
+      );
+    } catch {
+      toast.error("Network error. Please try again.");
       setLoading(false);
     }
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      {error && <p className="text-destructive text-sm text-center">{error}</p>}
-
       <div className="space-y-2">
         <Label htmlFor="name">Full Name</Label>
         <Input
@@ -134,7 +146,7 @@ export default function RegisterForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
           >
             {showPassword ? (
               <EyeOff className="size-4" />

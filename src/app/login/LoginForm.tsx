@@ -8,15 +8,19 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 
 type LoginFormData = {
   email: string;
   password: string;
 };
 
-export default function LoginForm() {
+interface LoginFormProps {
+  callbackUrl: string | null;
+}
+
+export default function LoginForm({ callbackUrl }: LoginFormProps) {
   const router = useRouter();
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -28,34 +32,40 @@ export default function LoginForm() {
 
   const onSubmit = async (data: LoginFormData) => {
     setLoading(true);
-    setError("");
 
-    const res = await signIn("credentials", {
-      email: data.email,
-      password: data.password,
-      redirect: false,
-    });
+    try {
+      const res = await signIn("credentials", {
+        email: data.email,
+        password: data.password,
+        redirect: false,
+      });
 
-    if (res?.error) {
-      setError("Invalid email or password");
-      setLoading(false);
-    } else {
+      if (res?.error) {
+        toast.error("Invalid email or password.");
+        setLoading(false);
+        return;
+      }
+
+      toast.success("Signed in successfully.");
+      router.refresh();
+
+      if (callbackUrl) {
+        router.push(callbackUrl);
+        return;
+      }
+
       const sessionRes = await fetch("/api/auth/session");
       const session = await sessionRes.json();
 
-      router.refresh();
-      if (session?.user?.role === "Admin") {
-        router.push("/admin");
-      } else {
-        router.push("/");
-      }
+      router.push(session?.user?.role === "Admin" ? "/admin" : "/");
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+      setLoading(false);
     }
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      {error && <p className="text-destructive text-sm text-center">{error}</p>}
-
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -83,6 +93,7 @@ export default function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
             {showPassword ? (
