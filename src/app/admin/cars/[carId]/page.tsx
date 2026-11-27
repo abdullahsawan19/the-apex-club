@@ -30,13 +30,17 @@ export default async function AdminCarDetailsPage({
 
   const initialCar: EditableCarData = {
     id: String(car._id),
+    slug: car.slug ?? "",
     name: car.name,
     brand: car.brand,
     horsepower: car.horsepower,
     transmission: car.transmission,
+    driveType: car.driveType ?? "RWD",
     pricePerSession: car.pricePerSession,
     category: car.category,
     imageUrl: car.imageUrl,
+    images: car.images ?? [],
+    description: car.description ?? "",
     isAvailable: car.isAvailable,
   };
 
@@ -55,8 +59,8 @@ export default async function AdminCarDetailsPage({
             {initialCar.brand} {initialCar.name}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Update vehicle specifications, availability, or remove it from the
-            fleet.
+            Update vehicle specifications, images, availability, or remove it
+            from the fleet.
           </p>
         </div>
       </div>

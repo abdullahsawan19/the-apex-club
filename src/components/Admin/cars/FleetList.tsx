@@ -8,10 +8,12 @@ export default async function FleetList() {
 
   const serializedCars: SerializedCar[] = cars.map((car) => ({
     id: String(car._id),
+    slug: car.slug ?? "",
     name: car.name,
     brand: car.brand,
     horsepower: car.horsepower,
     transmission: car.transmission,
+    driveType: car.driveType ?? "RWD",
     pricePerSession: car.pricePerSession,
     category: car.category,
     imageUrl: car.imageUrl,

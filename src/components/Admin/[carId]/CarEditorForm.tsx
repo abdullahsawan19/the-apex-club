@@ -1,152 +1,127 @@
 "use client";
 
-import { compressImageFile } from "@/lib/compressImage";
-import { zodResolver } from "@hookform/resolvers/zod";
+import CarImagesField from "@/components/Admin/cars/CarImagesField";
+import AppSelect from "@/components/ui/select";
 import {
-  AlertCircle,
-  CheckCircle2,
-  ImagePlus,
-  Loader2,
-  Save,
-  Trash2,
-} from "lucide-react";
+  pathsToItems,
+  releaseItem,
+  resolveCarImages,
+  type CarImageItem,
+} from "@/lib/car-images";
+import {
+  CAR_CATEGORY_OPTIONS,
+  CAR_DRIVE_TYPE_OPTIONS,
+  CAR_TRANSMISSION_OPTIONS,
+  carFormSchema,
+  type CarFormFields,
+  type CarFormValues,
+} from "@/lib/validations/car";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import { useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
-import { z } from "zod";
+import { toast } from "sonner";
 
-const editCarSchema = z.object({
-  name: z.string().trim().min(2, "Car name must be at least 2 characters"),
-  brand: z.string().trim().min(2, "Brand is required"),
-  horsepower: z.coerce
-    .number()
-    .int("Horsepower must be a whole number")
-    .positive("Horsepower must be greater than 0"),
-  transmission: z.enum(["Manual", "Automatic", "PDK"]),
-  pricePerSession: z.coerce
-    .number()
-    .positive("Price per session must be greater than 0"),
-  category: z.enum(["Classic", "Sports", "Supercar"]),
-  imageUrl: z.string().trim().min(1, "Image URL or uploaded image is required"),
-  isAvailable: z.boolean(),
-});
+const inputClass =
+  "w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary";
 
-type EditCarValues = z.infer<typeof editCarSchema>;
-
-export interface EditableCarData extends EditCarValues {
+export interface EditableCarData extends CarFormValues {
   id: string;
+  slug: string;
 }
 
 interface CarEditorFormProps {
   initialCar: EditableCarData;
 }
 
+interface ImageState {
+  items: CarImageItem[];
+  mainId: string | null;
+}
+
 export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
   const router = useRouter();
-  const [isCompressing, setIsCompressing] = useState(false);
-  const [sizeInfo, setSizeInfo] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageState, setImageState] = useState<ImageState>(() => {
+    const items = pathsToItems([
+      initialCar.imageUrl,
+      ...(initialCar.images ?? []),
+    ]);
+    return { items, mainId: items[0]?.id ?? null };
+  });
+  const [imagesError, setImagesError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [status, setStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const {
     register,
     handleSubmit,
-    setValue,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<EditCarValues>({
-    resolver: zodResolver(editCarSchema) as Resolver<EditCarValues>,
+  } = useForm<CarFormFields>({
+    resolver: zodResolver(carFormSchema) as Resolver<CarFormFields>,
     defaultValues: {
       name: initialCar.name,
       brand: initialCar.brand,
       horsepower: initialCar.horsepower,
       transmission: initialCar.transmission,
+      driveType: initialCar.driveType,
       pricePerSession: initialCar.pricePerSession,
       category: initialCar.category,
-      imageUrl: initialCar.imageUrl,
+      description: initialCar.description ?? "",
       isAvailable: initialCar.isAvailable,
     },
   });
 
-  const watchedImageUrl = watch("imageUrl");
-  const activePreview = previewUrl || watchedImageUrl;
+  const transmission = watch("transmission");
+  const driveType = watch("driveType");
+  const category = watch("category");
 
-  const handleImageFileChange = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleImagesChange = (items: CarImageItem[], mainId: string | null) => {
+    setImageState({ items, mainId });
 
-    setStatus(null);
-    setIsCompressing(true);
-
-    try {
-      const originalKB = (file.size / 1024).toFixed(1);
-      const compressed = await compressImageFile(file, {
-        maxWidth: 1600,
-        maxHeight: 1200,
-        quality: 0.8,
-        mimeType: "image/jpeg",
-      });
-      const compressedKB = (compressed.size / 1024).toFixed(1);
-
-      setSizeInfo(`Compressed: ${originalKB} KB -> ${compressedKB} KB`);
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          setPreviewUrl(reader.result);
-          setValue("imageUrl", reader.result, { shouldValidate: true });
-        }
-      };
-      reader.readAsDataURL(compressed);
-    } catch {
-      setStatus({
-        type: "error",
-        message: "Failed to process the selected image.",
-      });
-    } finally {
-      setIsCompressing(false);
-    }
+    if (items.length > 0) setImagesError(null);
   };
 
-  const onUpdate = async (values: EditCarValues) => {
-    setStatus(null);
+  const onUpdate = async (values: CarFormFields) => {
+    if (imageState.items.length === 0) {
+      setImagesError("Add at least one image.");
+      toast.error("A car needs at least one image.");
+      return;
+    }
 
     try {
+      const { imageUrl, images } = await resolveCarImages(
+        imageState.items,
+        imageState.mainId,
+        `${values.brand} ${values.name}`,
+      );
+
       const res = await fetch(`/api/cars/${initialCar.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, imageUrl, images }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setStatus({
-          type: "error",
-          message: data?.error || "Failed to update vehicle.",
-        });
+        toast.error(data?.error || "Failed to update vehicle.");
         return;
       }
 
-      setStatus({
-        type: "success",
-        message: "Vehicle updated. Redirecting to fleet...",
-      });
+      toast.success(`${values.brand} ${values.name} was updated.`);
 
+      imageState.items.forEach(releaseItem);
       router.push("/admin/cars");
       router.refresh();
-    } catch {
-      setStatus({
-        type: "error",
-        message: "Network error while updating vehicle.",
-      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Network error while updating the vehicle.",
+      );
     }
   };
 
@@ -156,7 +131,6 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
       return;
     }
 
-    setStatus(null);
     setIsDeleting(true);
 
     try {
@@ -167,22 +141,19 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
       const data = await res.json();
 
       if (!res.ok) {
-        setStatus({
-          type: "error",
-          message: data?.error || "Failed to delete vehicle.",
-        });
+        toast.error(data?.error || "Failed to delete vehicle.");
         setIsDeleting(false);
+        setConfirmDelete(false);
         return;
       }
 
+      toast.success("Vehicle deleted.");
       router.push("/admin/cars");
       router.refresh();
     } catch {
-      setStatus({
-        type: "error",
-        message: "Network error while deleting vehicle.",
-      });
+      toast.error("Network error while deleting the vehicle.");
       setIsDeleting(false);
+      setConfirmDelete(false);
     }
   };
 
@@ -191,30 +162,23 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
       onSubmit={handleSubmit(onUpdate)}
       className="p-6 bg-card border border-border rounded-xl shadow-sm space-y-6"
     >
-      {status && (
-        <div
-          className={`flex items-center gap-2 p-3.5 rounded-lg text-sm border ${
-            status.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500"
-              : "bg-destructive/10 border-destructive/30 text-destructive"
-          }`}
-        >
-          {status.type === "success" ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertCircle className="size-4 shrink-0" />
-          )}
-          <span>{status.message}</span>
-        </div>
+      {initialCar.slug && (
+        <p className="text-xs text-muted-foreground">
+          Reference slug:{" "}
+          <span className="font-mono text-foreground">{initialCar.slug}</span>
+        </p>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Car Name</label>
+          <label htmlFor="edit-name" className="text-sm font-medium">
+            Car Name
+          </label>
           <input
+            id="edit-name"
             type="text"
             {...register("name")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
           {errors.name && (
             <p className="text-xs text-destructive">{errors.name.message}</p>
@@ -222,11 +186,14 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Brand</label>
+          <label htmlFor="edit-brand" className="text-sm font-medium">
+            Brand
+          </label>
           <input
+            id="edit-brand"
             type="text"
             {...register("brand")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
           {errors.brand && (
             <p className="text-xs text-destructive">{errors.brand.message}</p>
@@ -234,11 +201,14 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Horsepower (HP)</label>
+          <label htmlFor="edit-hp" className="text-sm font-medium">
+            Horsepower (HP)
+          </label>
           <input
+            id="edit-hp"
             type="number"
             {...register("horsepower")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
           {errors.horsepower && (
             <p className="text-xs text-destructive">
@@ -248,12 +218,15 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Price Per Session ($)</label>
+          <label htmlFor="edit-price" className="text-sm font-medium">
+            Price Per Session ($)
+          </label>
           <input
+            id="edit-price"
             type="number"
             step="0.01"
             {...register("pricePerSession")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className={inputClass}
           />
           {errors.pricePerSession && (
             <p className="text-xs text-destructive">
@@ -263,79 +236,84 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Transmission</label>
-          <select
-            {...register("transmission")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            <option value="Automatic">Automatic</option>
-            <option value="Manual">Manual</option>
-            <option value="PDK">PDK</option>
-          </select>
+          <label htmlFor="edit-transmission" className="text-sm font-medium">
+            Transmission
+          </label>
+          <AppSelect
+            id="edit-transmission"
+            value={transmission}
+            onValueChange={(value) =>
+              setValue("transmission", value as CarFormFields["transmission"], {
+                shouldValidate: true,
+              })
+            }
+            options={CAR_TRANSMISSION_OPTIONS}
+          />
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Category</label>
-          <select
-            {...register("category")}
-            className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            <option value="Sports">Sports</option>
-            <option value="Supercar">Supercar</option>
-            <option value="Classic">Classic</option>
-          </select>
+          <label htmlFor="edit-drive" className="text-sm font-medium">
+            Drive Type
+          </label>
+          <AppSelect
+            id="edit-drive"
+            value={driveType}
+            onValueChange={(value) =>
+              setValue("driveType", value as CarFormFields["driveType"], {
+                shouldValidate: true,
+              })
+            }
+            options={CAR_DRIVE_TYPE_OPTIONS}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="edit-category" className="text-sm font-medium">
+            Category
+          </label>
+          <AppSelect
+            id="edit-category"
+            value={category}
+            onValueChange={(value) =>
+              setValue("category", value as CarFormFields["category"], {
+                shouldValidate: true,
+              })
+            }
+            options={CAR_CATEGORY_OPTIONS}
+          />
         </div>
       </div>
 
-      <div className="space-y-3">
-        <label className="text-sm font-medium block">Vehicle Image</label>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-border bg-muted/40 hover:bg-muted cursor-pointer text-sm font-medium transition-colors">
-            <ImagePlus className="size-4 text-primary" />
-            <span>
-              {isCompressing ? "Compressing..." : "Replace & Compress Image"}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageFileChange}
-              disabled={isCompressing}
-              className="hidden"
-            />
-          </label>
-
-          {sizeInfo && (
-            <span className="text-xs text-emerald-500 font-medium">
-              {sizeInfo}
-            </span>
-          )}
-        </div>
-
-        <input
-          type="text"
-          {...register("imageUrl")}
-          onChange={(e) => {
-            setPreviewUrl(null);
-            setSizeInfo(null);
-            setValue("imageUrl", e.target.value, { shouldValidate: true });
-          }}
-          className="w-full px-3.5 py-2 rounded-lg bg-background border border-input text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+      <div className="space-y-1.5">
+        <label htmlFor="edit-description" className="text-sm font-medium">
+          Description (optional)
+        </label>
+        <textarea
+          id="edit-description"
+          rows={3}
+          {...register("description")}
+          className={inputClass}
         />
-        {errors.imageUrl && (
-          <p className="text-xs text-destructive">{errors.imageUrl.message}</p>
+        {errors.description && (
+          <p className="text-xs text-destructive">
+            {errors.description.message}
+          </p>
         )}
+      </div>
 
-        {activePreview && (
-          <div className="mt-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={activePreview}
-              alt={`${initialCar.brand} ${initialCar.name}`}
-              className="h-40 w-64 object-cover rounded-lg border border-border"
-            />
-          </div>
-        )}
+      <div className="space-y-2">
+        <label className="text-sm font-medium block">Vehicle Images</label>
+        <p className="text-xs text-muted-foreground">
+          The main image appears on the car card. Remove images you no longer
+          want, or add new ones from your device.
+        </p>
+        <CarImagesField
+          items={imageState.items}
+          mainId={imageState.mainId}
+          onChange={handleImagesChange}
+          error={imagesError}
+          disabled={isSubmitting || isDeleting}
+        />
       </div>
 
       <div className="flex items-center gap-2.5">
@@ -389,7 +367,7 @@ export default function CarEditorForm({ initialCar }: CarEditorFormProps) {
 
         <button
           type="submit"
-          disabled={isSubmitting || isCompressing || isDeleting}
+          disabled={isSubmitting || isDeleting}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
         >
           {isSubmitting ? (

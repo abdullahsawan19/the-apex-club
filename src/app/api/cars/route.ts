@@ -1,24 +1,9 @@
 import { auth } from "@/auth";
 import { connectToDB } from "@/lib/db";
+import { generateUniqueCarSlug } from "@/lib/slug";
+import { carCreateSchema } from "@/lib/validations/car";
 import Car from "@/models/Car";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-
-const createCarSchema = z.object({
-  name: z.string().trim().min(2, "Car name must be at least 2 characters"),
-  brand: z.string().trim().min(2, "Brand is required"),
-  horsepower: z.coerce
-    .number()
-    .int("Horsepower must be a whole number")
-    .positive("Horsepower must be greater than 0"),
-  transmission: z.enum(["Manual", "Automatic", "PDK"]),
-  pricePerSession: z.coerce
-    .number()
-    .positive("Price per session must be greater than 0"),
-  category: z.enum(["Classic", "Sports", "Supercar"]),
-  imageUrl: z.string().trim().min(1, "Image URL or uploaded image is required"),
-  isAvailable: z.boolean().default(true),
-});
 
 export async function GET() {
   try {
@@ -54,7 +39,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const parsed = createCarSchema.safeParse(body);
+    const parsed = carCreateSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -68,7 +53,13 @@ export async function POST(req: NextRequest) {
 
     await connectToDB();
 
-    const newCar = await Car.create(parsed.data);
+    // The slug is generated on the server, never typed by the admin.
+    const slug = await generateUniqueCarSlug(
+      parsed.data.brand,
+      parsed.data.name,
+    );
+
+    const newCar = await Car.create({ ...parsed.data, slug });
 
     return NextResponse.json(
       {
@@ -78,6 +69,18 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: number }).code === 11000
+    ) {
+      return NextResponse.json(
+        { error: "A car with the same URL already exists. Try again." },
+        { status: 409 },
+      );
+    }
+
     console.error("POST /api/cars error:", error);
     return NextResponse.json(
       { error: "Failed to save vehicle to database." },

@@ -1,13 +1,25 @@
+import {
+  CAR_CATEGORIES,
+  CAR_DRIVE_TYPES,
+  CAR_TRANSMISSIONS,
+  type CarCategory,
+  type CarDriveType,
+  type CarTransmission,
+} from "@/lib/validations/car";
 import mongoose, { Document, models, Schema } from "mongoose";
 
 export interface ICar extends Document {
   name: string;
   brand: string;
+  slug: string;
   horsepower: number;
-  transmission: "Manual" | "Automatic" | "PDK";
+  transmission: CarTransmission;
+  driveType: CarDriveType;
   pricePerSession: number;
   imageUrl: string;
-  category: "Classic" | "Sports" | "Supercar";
+  images: string[];
+  description?: string;
+  category: CarCategory;
   isAvailable: boolean;
 }
 
@@ -15,17 +27,31 @@ const CarSchema = new Schema<ICar>(
   {
     name: { type: String, required: true },
     brand: { type: String, required: true },
+    slug: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      lowercase: true,
+    },
     horsepower: { type: Number, required: true },
     transmission: {
       type: String,
-      enum: ["Manual", "Automatic", "PDK"],
+      enum: [...CAR_TRANSMISSIONS],
       required: true,
+    },
+    driveType: {
+      type: String,
+      enum: [...CAR_DRIVE_TYPES],
+      default: "RWD",
     },
     pricePerSession: { type: Number, required: true },
     imageUrl: { type: String, required: true },
+    images: { type: [String], default: [] },
+    description: { type: String, default: "", trim: true },
     category: {
       type: String,
-      enum: ["Classic", "Sports", "Supercar"],
+      enum: [...CAR_CATEGORIES],
       required: true,
     },
     isAvailable: { type: Boolean, default: true },

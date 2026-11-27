@@ -1,36 +1,10 @@
 import { auth } from "@/auth";
 import { connectToDB } from "@/lib/db";
+import { carUpdateSchema } from "@/lib/validations/car";
 import Booking from "@/models/Booking";
 import Car from "@/models/Car";
 import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-
-const updateCarSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Car name must be at least 2 characters")
-    .optional(),
-  brand: z.string().trim().min(2, "Brand is required").optional(),
-  horsepower: z.coerce
-    .number()
-    .int("Horsepower must be a whole number")
-    .positive("Horsepower must be greater than 0")
-    .optional(),
-  transmission: z.enum(["Manual", "Automatic", "PDK"]).optional(),
-  pricePerSession: z.coerce
-    .number()
-    .positive("Price per session must be greater than 0")
-    .optional(),
-  category: z.enum(["Classic", "Sports", "Supercar"]).optional(),
-  imageUrl: z
-    .string()
-    .trim()
-    .min(1, "Image URL or uploaded image is required")
-    .optional(),
-  isAvailable: z.boolean().optional(),
-});
 
 type RouteContext = {
   params: Promise<{ carId: string }>;
@@ -106,7 +80,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     }
 
     const body = await req.json();
-    const parsed = updateCarSchema.safeParse(body);
+    const parsed = carUpdateSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(

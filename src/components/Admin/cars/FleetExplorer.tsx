@@ -1,17 +1,24 @@
 "use client";
 
+import type {
+  CarCategory,
+  CarDriveType,
+  CarTransmission,
+} from "@/lib/validations/car";
 import { CarFront, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
 export interface SerializedCar {
   id: string;
+  slug: string;
   name: string;
   brand: string;
   horsepower: number;
-  transmission: "Manual" | "Automatic" | "PDK";
+  transmission: CarTransmission;
+  driveType: CarDriveType;
   pricePerSession: number;
-  category: "Classic" | "Sports" | "Supercar";
+  category: CarCategory;
   imageUrl: string;
   isAvailable: boolean;
 }
@@ -45,6 +52,7 @@ export default function FleetExplorer({ cars }: FleetExplorerProps) {
         car.brand,
         car.category,
         car.transmission,
+        car.driveType,
         String(car.horsepower),
         `${car.horsepower} hp`,
         String(car.pricePerSession),
@@ -180,8 +188,8 @@ export default function FleetExplorer({ cars }: FleetExplorerProps) {
                     <span
                       className={`absolute top-2.5 right-2.5 text-xs font-semibold px-2.5 py-0.5 rounded-full backdrop-blur-sm ${
                         car.isAvailable
-                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                          : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
+                          : "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30"
                       }`}
                     >
                       {car.isAvailable ? "Available" : "Unavailable"}
@@ -202,7 +210,8 @@ export default function FleetExplorer({ cars }: FleetExplorerProps) {
                       {car.brand} {car.name}
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      {car.horsepower} HP • {car.transmission}
+                      {car.horsepower} HP • {car.transmission} •{" "}
+                      {car.driveType}{" "}
                     </p>
                   </div>
                 </div>
