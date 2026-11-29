@@ -2,7 +2,7 @@
 
 **A private track-day booking platform.** Drivers browse a fleet of classic, sports and supercars, book an exclusive one-hour session on a private circuit, pay online and receive an email confirmation. An AI concierge helps them choose a car, and an AI lap coach rates their level after the session. Admins manage the fleet, bookings and blocked dates from a dashboard.
 
-**Live demo:** [https://YOUR-VERCEL-URL.vercel.app](https://YOUR-VERCEL-URL.vercel.app)
+**Live demo:** [The Apex Club]([https://YOUR-VERCEL-URL.vercel.app](https://the-apex-club.vercel.app/))
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
