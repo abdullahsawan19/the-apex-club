@@ -3,7 +3,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 
-interface SelectOption {
+export interface SelectOption {
   value: string;
   label: string;
 }

@@ -12,7 +12,7 @@ const chatMessageSchema = z.object({
     .max(MAX_CHAT_MESSAGE_LENGTH, "Message is too long"),
 });
 
-const chatMessagesSchema = z
+export const chatMessagesSchema = z
   .array(chatMessageSchema)
   .min(1, "At least one message is required")
   .max(MAX_CHAT_MESSAGES, "Too many messages")

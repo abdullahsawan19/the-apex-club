@@ -6,7 +6,9 @@ import mongoose, {
   type Types,
 } from "mongoose";
 
-interface IBlockedDate extends Document {
+export { DEFAULT_SESSION_SLOTS };
+
+export interface IBlockedDate extends Document {
   date: string;
   reason: string;
   car?: Types.ObjectId | null;

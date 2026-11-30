@@ -16,10 +16,10 @@ export const CAR_DRIVE_TYPE_LABELS: Record<CarDriveType, string> = {
 
 export const MAX_CAR_IMAGES = 9;
 
-const CAR_IMAGE_PATH_REGEX =
+export const CAR_IMAGE_PATH_REGEX =
   /^\/cars\/[a-z0-9][a-z0-9._-]*\.(webp|jpe?g|png)$/i;
 
-const carSchema = z.object({
+export const carSchema = z.object({
   name: z.string().trim().min(2, "Car name must be at least 2 characters"),
   brand: z.string().trim().min(2, "Brand is required"),
   horsepower: z.coerce

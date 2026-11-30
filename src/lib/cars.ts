@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
-const CARS_REVALIDATE_SECONDS = 60;
+export const CARS_REVALIDATE_SECONDS = 60;
 
 function serializeCar(car: ICar): PublicCar {
   return {
