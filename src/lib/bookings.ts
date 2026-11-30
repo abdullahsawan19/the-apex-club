@@ -5,12 +5,6 @@ import { getTrackNow } from "@/lib/time";
 import BlockedDate from "@/models/BlockedDate";
 import Booking from "@/models/Booking";
 
-export const PENDING_HOLD_MINUTES = 31;
-
-export function getPendingExpiryDate(from = new Date()): Date {
-  return new Date(from.getTime() + PENDING_HOLD_MINUTES * 60 * 1000);
-}
-
 const PENDING_GRACE_MINUTES = 5;
 
 export async function releaseExpiredPendingBookings(

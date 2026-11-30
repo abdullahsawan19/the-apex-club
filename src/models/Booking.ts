@@ -8,7 +8,7 @@ import mongoose, {
 export type BookingStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
 export type PaymentStatus = "Unpaid" | "Paid" | "Refunded";
 
-export interface IBooking extends Document {
+interface IBooking extends Document {
   car: Types.ObjectId;
   user?: Types.ObjectId;
   customerName: string;
